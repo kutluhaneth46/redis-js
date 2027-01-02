@@ -268,7 +268,15 @@ class AutoPipelineExecutor {
         this.pipelinePromises.set(pipeline, pipelinePromise);
         if (!isRead) {
           const previous = this.writeBarrier ?? Promise.resolve();
-          this.writeBarrier = previous.catch(() => {}).then(() => pipelinePromise);
+          // The caller already observes this pipeline result. The barrier only
+          // orders a later read, so a rejected write must not surface twice.
+          this.writeBarrier = previous
+            .catch(() => {})
+            .then(() => pipelinePromise)
+            .then(
+              () => {},
+              () => {}
+            );
         }
         if (this.activeReadPipeline === pipeline) {
           this.activeReadPipeline = null;
